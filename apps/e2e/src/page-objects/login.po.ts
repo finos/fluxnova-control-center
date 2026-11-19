@@ -15,14 +15,21 @@ export class LoginPage extends BasePage {
     await this.goto();
 
     await this.getUsernameInput(this.SSO_USR_INPUT_SELECTOR).fill(`${email}`);
-    await this.submit.click(); // "Next"
-
-    await this.page.waitForResponse((resp) => resp.url().includes('convergedlogin_ppassword') && resp.status() === 200);
+    await Promise.all([
+      this.page.waitForResponse((resp) => resp.url().includes('convergedlogin_ppassword') && resp.status() === 200),
+      this.submit.click(), // "Next"
+    ]);
 
     await this.passwordInput.fill(password);
     await this.submit.click(); // "Sign in"
-    await this.loginComplete();
-    await this.submit.click(); // "Stay signed in"
+    const passwordError = this.page.locator('#passwordError:visible');
+    const staySignedIn = this.page.getByRole('heading', { name: 'Stay signed in?', exact: true });
+    await passwordError.or(staySignedIn).first().waitFor({ state: 'visible' });
+    if (await passwordError.isVisible()) {
+      throw new Error(`SSO sign-in failed: ${(await passwordError.innerText()).trim()}`);
+    }
+
+    await Promise.all([this.loginComplete(), this.page.getByRole('button', { name: 'Yes', exact: true }).click()]);
   }
 
   /**
@@ -36,13 +43,15 @@ export class LoginPage extends BasePage {
 
     await this.getUsernameInput().fill(`${username}`);
     await this.passwordInput.fill(password);
-    await this.manualLoginSubmit.click();
-    await this.loginComplete();
+    await Promise.all([this.loginComplete(), this.manualLoginSubmit.click()]);
   }
 
   public loginComplete() {
     return this.page.waitForResponse(
-      (resp) => resp.url().includes('/login') && resp.status() >= 200 && resp.status() < 400,
+      (resp) =>
+        new URL(resp.url()).pathname.endsWith('/api/auth') &&
+        resp.request().method() === 'GET' &&
+        resp.status() === 200,
     );
   }
 

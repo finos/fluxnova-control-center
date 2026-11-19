@@ -32,6 +32,16 @@ To run the full regression suite, execute the following command from the workspa
 pnpm reg
 ```
 
+The authentication setup waits for the application's `GET /api/auth` endpoint to return HTTP 200 before saving
+each user's browser state. Completing an intermediate SSO login response is not sufficient: deployment setup
+reuses the saved session and requires an authenticated application user.
+
+Run the login helper's synchronization tests without SSO credentials:
+
+```bash
+pnpm exec vitest run apps/e2e/src/page-objects/login.po.spec.ts
+```
+
 ### Debug Mode
 
 To run the regression tests in Playwright's debug mode (step through tests with the Playwright Inspector):

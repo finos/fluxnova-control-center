@@ -3,7 +3,23 @@ import { DashboardPage } from '../page-objects/dashboard-page.po';
 
 let dashboardPage: DashboardPage;
 
+const waitForChartToSettle = async (canvas: Locator) => {
+  // Chart.js animates the slices on render; clicking mid-animation misses the slice.
+  await canvas.evaluate(async (element) => {
+    const chartCanvas = element as HTMLCanvasElement;
+    let previous = '';
+    for (let stableChecks = 0; stableChecks < 3; ) {
+      const current = chartCanvas.toDataURL();
+      stableChecks = current === previous ? stableChecks + 1 : 0;
+      previous = current;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  });
+};
+
 const clickFirstSlice = async (canvas: Locator) => {
+  await waitForChartToSettle(canvas);
+
   const box = await canvas.boundingBox();
   if (!box) {
     throw new Error('Incident chart canvas is not visible');
