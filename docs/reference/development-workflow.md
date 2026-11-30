@@ -98,6 +98,10 @@ There are a few ways to run E2E tests:
 Tests run against localhost by default. If you want to run against a specific environment, you can set the `FXN_BASE_URL` environment variable to the base URL of that
 environment. For example: `FXN_BASE_URL=https://dev.example.com/ pnpm e2e`
 
+For E2E and regression tests targeting a deployed environment, Playwright does not start
+the local app or server. Automatic startup is retained for localhost, `127.0.0.1`, and
+IPv6 loopback (`[::1]`) targets, and for mocked test runs.
+
 ### Running mocked end-to-end (ME2E) tests
 
 We use [Playwright](https://playwright.dev/) for our mocked E2Es. ME2Es are located in the

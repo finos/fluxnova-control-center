@@ -17,6 +17,10 @@ const selectedProjects = process.argv.flatMap((argument, index, arguments_) =>
       : [],
 );
 const mockedRun = selectedProjects.some((project) => project === 'me2e' || project === 'setup-mocked');
+const localRun = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(baseURL).hostname);
+
+// Keep the existing XML formatter working while Chromium still supports opting into XSLT.
+const chromiumArgs = ['--ignore-certificate-errors', '--enable-blink-features=XSLT'];
 
 const viewportMediumSize = { width: 1280, height: 720 };
 const viewportLargeSize = { width: 1960, height: 1080 };
@@ -87,6 +91,7 @@ const mockedProjects = [
       storageState: FXN_SUPPORT_STORAGE_STATE,
       ignoreHTTPSErrors: true,
       launchOptions: {
+        args: chromiumArgs,
         env: {
           ...process.env,
           FXN_TEST_TENANT: '',
@@ -103,7 +108,7 @@ export default defineConfig({
     video: 'on-first-retry',
     trace: 'on-first-retry',
     launchOptions: {
-      args: ['--ignore-certificate-errors'],
+      args: chromiumArgs,
     },
   },
   projects: [...standardProjects, ...mockedProjects],
@@ -114,18 +119,21 @@ export default defineConfig({
     process.env.CI ? ['blob', { outputDir: `../../results-${process.env.SHARD_NUM || 0}/playwright` }] : ['list'],
   ],
 
-  webServer: {
-    command: 'pnpm start',
-    url: webServerURL,
-    reuseExistingServer: !mockedRun,
-    ...(mockedRun && {
-      env: {
-        FXN_AUTH_STRATEGY: 'none',
-        FXN_API_AUTH_ENABLED: 'false',
-        FXN_REST_API_URL: 'http://fake.rest.api.url',
-      },
-    }),
-    cwd: workspaceRoot,
-    stdout: 'pipe',
-  },
+  webServer:
+    localRun || mockedRun
+      ? {
+          command: 'pnpm start',
+          url: webServerURL,
+          reuseExistingServer: !mockedRun,
+          ...(mockedRun && {
+            env: {
+              FXN_AUTH_STRATEGY: 'none',
+              FXN_API_AUTH_ENABLED: 'false',
+              FXN_REST_API_URL: 'http://fake.rest.api.url',
+            },
+          }),
+          cwd: workspaceRoot,
+          stdout: 'pipe',
+        }
+      : undefined,
 });
