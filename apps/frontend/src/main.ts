@@ -1,5 +1,5 @@
 import { enableProdMode } from '@angular/core';
-import { platformBrowserDynamic } from '@angular/platform-browser-dynamic';
+import { platformBrowser } from '@angular/platform-browser';
 import { initOpenTelemetry } from '@fxn/common';
 import { AG_GRID_MODULES } from '@fxn/grid';
 import { ModuleRegistry, provideGlobalGridOptions } from 'ag-grid-community';
@@ -16,6 +16,11 @@ provideGlobalGridOptions({ theme: 'legacy' });
 
 if (window?.fluxnovaConfig?.otel?.enabled) initOpenTelemetry(window?.fluxnovaConfig?.otel);
 
-platformBrowserDynamic()
-  .bootstrapModule(AppModule)
+// xslt-polyfill compiles its Wasm engine asynchronously, but its XSLTProcessor API is synchronous.
+// xsltPolyfillReady only exists when the polyfill replaced the native XSLTProcessor.
+const xsltReady: Promise<unknown> = (window as any).xsltPolyfillReady?.() ?? Promise.resolve();
+
+xsltReady
+  .catch((err) => console.error('XSLT polyfill failed to load', err))
+  .then(() => platformBrowser().bootstrapModule(AppModule))
   .catch((err) => console.error('Error bootstrapping the AppModule', err));

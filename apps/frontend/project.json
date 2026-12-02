@@ -60,7 +60,7 @@
           "node_modules/bpmn-js/dist/assets/bpmn-font/css/bpmn.css",
           "apps/frontend/src/styles.scss"
         ],
-        "scripts": []
+        "scripts": ["apps/frontend/src/xslt-polyfill-flags.js", "node_modules/xslt-polyfill/xslt-polyfill.min.js"]
       },
       "configurations": {
         "development": {
