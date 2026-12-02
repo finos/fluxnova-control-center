@@ -1,11 +1,42 @@
-import { expect, test } from '@playwright/test';
-import { activateProcessDefinition, startProcessInstances, terminateProcessInstances } from '../utils/test-utils';
+import { Job, TENANT_HEADER_KEY } from '@fxn/types';
+import { expect, Page, test } from '@playwright/test';
+import {
+  activateProcessDefinition,
+  getXsrfToken,
+  startProcessInstances,
+  terminateProcessInstances,
+} from '../utils/test-utils';
 import { BasePage } from '../page-objects/base-page.po';
 
 let workingInstanceIds: string[] = [];
 
+async function findJobId(page: Page, processInstanceId: string, withException: boolean) {
+  const xsrf = await getXsrfToken(page);
+  let jobId = '';
+  await expect
+    .poll(
+      async () => {
+        const response = await page.request.post('./api/jobs', {
+          headers: {
+            'X-XSRF-TOKEN': xsrf,
+            [TENANT_HEADER_KEY]: BasePage.TENANT,
+          },
+          data: { filter: { processInstanceId, withException }, firstResult: 0, maxResults: 1 },
+        });
+        await expect(response).toBeOK();
+        const jobs: Job[] = await response.json();
+        jobId = jobs[0]?.id ?? '';
+        return jobId;
+      },
+      { message: `Expected a job for process instance ${processInstanceId}`, timeout: 30_000 },
+    )
+    .not.toBe('');
+  return jobId;
+}
+
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
+  await activateProcessDefinition('fluxnova_automation_basic', page);
   await activateProcessDefinition('fluxnova_automation_incident', page);
   workingInstanceIds = await startProcessInstances('fluxnova_automation_basic', 3, page);
 });
@@ -62,35 +93,36 @@ test('display a reset view link when filters, sorting, or column prefs are appli
 test('contains exception message column, when exception message exist, onclick opens tooltipInfo modal', async ({
   page,
 }) => {
-  await page
-    .locator('.ag-center-cols-viewport .ag-row')
-    .nth(3)
-    .locator('.ag-cell')
-    .nth(4)
-    .innerText()
-    .then(async (value) => {
-      if (value.trim() !== '') {
-        await page.locator('.ag-center-cols-viewport .ag-row').nth(3).locator('.ag-cell').nth(4).click();
-        return await expect(page.locator('.modal-content')).toBeVisible();
-      }
-    });
+  test.setTimeout(60_000);
+  // The incident model's immediate timer fails because isFail is deliberately not supplied.
+  const instanceIds = await startProcessInstances('fluxnova_automation_incident', 1, page);
+  try {
+    const jobId = await findJobId(page, instanceIds[0], true);
+    const filters = encodeURIComponent(
+      JSON.stringify({ id: { filterType: 'textArray', filter: jobId, type: 'multi' } }),
+    );
+    await page.goto(`./${BasePage.TENANT}/jobs?toggleFilters=withException&filters=${filters}&sorting=`);
+    const exceptionCell = page.locator('.ag-center-cols-viewport .ag-cell[col-id="exceptionMessage"]').first();
+    await expect(exceptionCell).toContainText('isFail');
+    const exceptionMessage = await exceptionCell.innerText();
+    await exceptionCell.click();
+    await expect(page.locator('.modal-content')).toBeVisible();
+    await expect(page.locator('.modal-content')).toContainText(exceptionMessage);
+  } finally {
+    await terminateProcessInstances(instanceIds, page);
+  }
 });
 
 test("contains exception message column, when exception message doesn't exist, onclick doesn't opens tooltipInfo modal", async ({
   page,
 }) => {
-  await page
-    .locator('.ag-center-cols-viewport .ag-row')
-    .nth(0)
-    .locator('.ag-cell')
-    .nth(4)
-    .innerText()
-    .then(async (value) => {
-      if (value.trim() === '') {
-        await page.locator('.ag-center-cols-viewport .ag-row').nth(0).locator('.ag-cell').nth(4).click();
-        return await expect(page.locator('.modal-content')).toBeHidden();
-      }
-    });
+  const jobId = await findJobId(page, workingInstanceIds[0], false);
+  const filters = encodeURIComponent(JSON.stringify({ id: { filterType: 'textArray', filter: jobId, type: 'multi' } }));
+  await page.goto(`./${BasePage.TENANT}/jobs?toggleFilters=withRetriesLeft&filters=${filters}&sorting=`);
+  const exceptionCell = page.locator('.ag-center-cols-viewport .ag-cell[col-id="exceptionMessage"]').first();
+  await expect(exceptionCell).toHaveText('');
+  await exceptionCell.click();
+  await expect(page.locator('.modal-content')).toBeHidden();
 });
 
 test('contains job definition id link that opens process definition detail page with job selected', async ({

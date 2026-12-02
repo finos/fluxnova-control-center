@@ -13,16 +13,16 @@ test.describe('when there are incidents', () => {
     await processDefinitionsPage.goto();
   });
 
-  test('it should show incidents tab title as Incidents (4)', async ({ page }) => {
-    await page.route('incidents/count', async (route) => {
+  test('it should show incidents tab title as Incidents (7)', async ({ page }) => {
+    await page.route('api/incidents/count', async (route) => {
       await route.fulfill({
-        status: 201,
-        body: JSON.stringify(4),
+        status: 200,
+        json: 7,
       });
     });
     await processDefinitionsPage.goto();
 
-    await expect(page.getByText('Incidents (4)')).toBeVisible();
+    await expect(page.getByText('Incidents (7)')).toBeVisible();
   });
 
   test('it should show incidents tab title as Incidents (0)', async ({ page }) => {

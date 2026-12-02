@@ -65,3 +65,10 @@ commands and file paths accordingly.
       - `###VAULT_ADDR###`: The URL of your Vault server (e.g. `https://vault.example.com`).
    2. Add/remove/modify the `env-template` blocks as needed to specify which secrets you want
       the vault agent to retrieve and how they should be mapped to environment variables.
+
+## Troubleshooting E2E Designer login
+
+A populated `FXN_DESIGNER_PSW` only confirms that a password was injected, not that it is current.
+If SSO reports an incorrect account or password, verify the secret mapped to `FXN_DESIGNER_PSW`
+matches `FXN_DESIGNER_USR_EMAIL`. Local Vault agent mappings and Jenkins Vault mappings may use
+different secret paths; do not assume they are synced. Never print passwords to diagnose a failure.
