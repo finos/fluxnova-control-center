@@ -1,3 +1,5 @@
+[![FINOS - Graduated](https://cdn.jsdelivr.net/gh/finos/contrib-toolbox@master/images/badge-graduated.svg)](https://community.finos.org/docs/governance/lifecycle-stages/graduated)
+
 # Fluxnova Control Center
 
 The Fluxnova Control Center is a web-based user interface for interacting with the Fluxnova BPM Engine. It
